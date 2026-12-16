@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pet Detective — Classroom Listening Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-cream: #FFF8EB;
+      --bg-pattern: #FDECC8;
+      --ink: #1E293B;
+    }
+
+    html, body {
+      height: 100dvh;
+      width: 100vw;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-cream);
+      background-image: radial-gradient(var(--bg-pattern) 2px, transparent 2px);
+      background-size: 24px 24px;
+      color: var(--ink);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    .font-display {
+      font-family: 'Fredoka', 'Inter', sans-serif;
+    }
+
+    /* Tactile 3D-style classroom buttons */
+    .btn-3d {
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+      box-shadow: 0 4px 0 rgba(30, 41, 59, 0.25);
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(30, 41, 59, 0.25);
+    }
+    .btn-3d:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Suspect Card States */
+    .suspect-card {
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease, opacity 0.2s ease, border-color 0.2s ease;
+      box-shadow: 0 6px 0 rgba(30, 41, 59, 0.12), 0 10px 20px rgba(30, 41, 59, 0.08);
+    }
+    .suspect-card.eliminated {
+      opacity: 0.38;
+      filter: grayscale(0.75);
+      transform: scale(0.96);
+    }
+    .suspect-card.eliminated::after {
+      content: "";
+      position: absolute;
+      inset: 12%;
+      background:
+        linear-gradient(to top right, transparent 46%, rgba(239, 68, 68, 0.72) 47%, rgba(239, 68, 68, 0.72) 53%, transparent 54%),
+        linear-gradient(to bottom right, transparent 46%, rgba(239, 68, 68, 0.72) 47%, rgba(239, 68, 68, 0.72) 53%, transparent 54%);
+      pointer-events: none;
+      border-radius: 1rem;
+    }
+    .suspect-card.winner {
+      border-color: #16A34A !important;
+      box-shadow: 0 0 0 5px rgba(34, 197, 94, 0.35), 0 12px 24px rgba(22, 163, 74, 0.25);
+      transform: scale(1.03);
+      z-index: 10;
+    }
+    .suspect-card.student-selected {
+      border-color: #2563EB !important;
+      box-shadow: 0 0 0 5px rgba(59, 130, 246, 0.35), 0 10px 20px rgba(37, 99, 235, 0.2);
+      transform: scale(1.02);
+    }
+    .suspect-card.wrong-pick {
+      border-color: #EF4444 !important;
+      opacity: 0.75;
+    }
+
+    /* Active audio button pulse */
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.65); }
+      70% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+    }
+    .speaking-active {
+      animation: pulseRing 1.2s infinite;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-in {
+      animation: popIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    .pet-svg {
+      width: 100%;
+      height: 100%;
+      max-height: 100%;
+      max-width: 100%;
+      filter: drop-shadow(0 6px 8px rgba(15, 23, 42, 0.12));
+    }
+  </style>
+</head>
+<body class="flex flex-col h-[100dvh] w-screen overflow-hidden">
+
+  <!-- ===================== TOP BAR ===================== -->
+  <header class="shrink-0 bg-amber-950 text-amber-50 px-3 sm:px-5 py-2 shadow-md border-b-4 border-amber-500 flex items-center justify-between gap-2 z-20">
+    <!-- Left: Brand & Room -->
+    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+      <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-400 text-amber-950 flex items-center justify-center shadow-inner shrink-0">
+        <!-- Magnifying Glass Icon -->
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+      </div>
+      <div class="leading-tight truncate">
+        <h1 class="font-display font-bold text-lg sm:text-xl tracking-wide text-amber-300 truncate">Pet Detective</h1>
+        <div class="flex items-center gap-2 text-xs text-amber-200/90 font-semibold">
+          <span id="roundBadge">Round 1</span>
+          <span id="syncDot" class="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Live
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center/Right: Host Controls -->
+    <div id="hostHeaderControls" class="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
+      <!-- Room Code Badge -->
+      <div class="bg-amber-900/90 border border-amber-600/70 rounded-xl px-2.5 py-1 flex items-center gap-1.5">
+        <span class="text-[11px] uppercase tracking-wider text-amber-300 font-bold hidden md:inline">Room</span>
+        <span id="hostRoomCode" class="font-display font-bold text-base sm:text-lg text-white tracking-widest">----</span>
+      </div>
+
+      <!-- QR Join Button -->
+      <button id="btnQrModal" class="btn-3d bg-amber-400 hover:bg-amber-300 text-amber-950 font-bold text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect>
+          <rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect>
+        </svg>
+        <span class="hidden sm:inline">QR Join</span>
+      </button>
+
+      <!-- Live Response Counter -->
+      <div class="bg-sky-500/20 border border-sky-400/50 text-sky-200 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+        <span id="responseCounter">Answers: 0</span>
+      </div>
+
+      <!-- Labels Toggle -->
+      <button id="btnToggleLabels" class="btn-3d bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs px-2.5 py-1.5 rounded-xl">
+        Labels: OFF
+      </button>
+
+      <!-- Student Join Switch -->
+      <button id="btnOpenStudentJoin" class="btn-3d bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs px-2.5 py-1.5 rounded-xl inline-flex items-center gap-1">
+        Switch to iPad View
+      </button>
+
+      <!-- Settings / Reset Room -->
+      <button id="btnSettings" title="Room & Firebase Settings" class="btn-3d bg-amber-900 hover:bg-amber-800 text-amber-200 p-1.5 sm:p-2 rounded-xl border border-amber-700">
+        <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Student Header Controls (Hidden in Host Mode) -->
+    <div id="studentHeaderControls" class="hidden items-center gap-2 sm:gap-3">
+      <div id="studentStatusPill" class="bg-amber-400 text-amber-950 font-bold text-xs sm:text-sm px-3 py-1 rounded-full shadow">
+        Listen to the Smartboard &amp; pick!
+      </div>
+      <div class="bg-amber-900 border border-amber-600 rounded-xl px-2.5 py-1 text-xs sm:text-sm font-bold text-amber-200">
+        Room <span id="studentRoomCode" class="text-white font-display tracking-widest ml-1">----</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================== OPTIONAL SCRIPT BAR (HOST ONLY) ===================== -->
+  <div id="scriptBar" class="hidden shrink-0 bg-amber-100/95 border-b-2 border-amber-300 px-4 py-1.5 text-center text-sm sm:text-base font-semibold text-amber-950 flex items-center justify-center gap-4 flex-wrap">
+    <span id="scriptClue1" class="bg-white/80 px-3 py-0.5 rounded-lg border border-amber-300"></span>
+    <span id="scriptClue2" class="bg-white/80 px-3 py-0.5 rounded-lg border border-amber-300"></span>
+  </div>
+
+  <!-- ===================== STUDENT FEEDBACK BANNER ===================== -->
+  <div id="studentBanner" class="hidden shrink-0 px-4 py-2 text-center font-display font-bold text-lg sm:text-2xl shadow-sm"></div>
+
+  <!-- ===================== MAIN STAGE (4 SUSPECT CARDS) ===================== -->
+  <main class="flex-1 min-h-0 w-full p-3 sm:p-4 lg:p-5 flex items-center justify-center overflow-hidden">
+    <div id="suspectGrid" class="w-full h-full max-w-5xl grid grid-cols-2 grid-rows-2 gap-3 sm:gap-4 lg:gap-5">
+      <!-- 4 Suspect Cards injected dynamically -->
+    </div>
+  </main>
+
+  <!-- ===================== HOST BOTTOM CONTROL DOCK ===================== -->
+  <footer id="hostControlDock" class="shrink-0 bg-white/95 backdrop-blur border-t-4 border-amber-300 px-3 sm:px-5 py-2.5 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] z-20">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
+      <!-- 1. Pet Q&A -->
+      <button id="btnPetQA" class="btn-3d bg-sky-500 hover:bg-sky-400 text-white font-display font-bold text-sm sm:text-base px-3.5 sm:px-4 py-2.5 rounded-2xl flex items-center gap-2">
+        <span class="w-6 h-6 rounded-full bg-sky-900 text-sky-200 text-xs flex items-center justify-center font-bold">1</span>
+        <span>Pet Q&amp;A</span>
+      </button>
+
+      <!-- 2. Color Q&A -->
+      <button id="btnColorQA" class="btn-3d bg-violet-500 hover:bg-violet-400 text-white font-display font-bold text-sm sm:text-base px-3.5 sm:px-4 py-2.5 rounded-2xl flex items-center gap-2">
+        <span class="w-6 h-6 rounded-full bg-violet-900 text-violet-200 text-xs flex items-center justify-center font-bold">2</span>
+        <span>Color Q&amp;A</span>
+      </button>
+
+      <!-- Play Both -->
+      <button id="btnPlayAll" class="btn-3d bg-orange-500 hover:bg-orange-400 text-white font-display font-bold text-sm sm:text-base px-4 py-2.5 rounded-2xl flex items-center gap-1.5">
+        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+        <span>Play Both</span>
+      </button>
+
+      <div class="hidden sm:block w-0.5 h-8 bg-slate-200 mx-0.5"></div>
+
+      <!-- Speech Speed Toggle -->
+      <button id="btnToggleSpeed" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 border-2 border-amber-300 font-bold text-xs sm:text-sm px-3 py-2.5 rounded-2xl">
+        Speed: Normal
+      </button>
+
+      <!-- Show/Hide Script Toggle -->
+      <button id="btnToggleScript" class="btn-3d bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs sm:text-sm px-3 py-2.5 rounded-2xl">
+        Show Script
+      </button>
+
+      <div class="hidden sm:block w-0.5 h-8 bg-slate-200 mx-0.5"></div>
+
+      <!-- Reveal Answer -->
+      <button id="btnReveal" class="btn-3d bg-emerald-500 hover:bg-emerald-400 text-white font-display font-bold text-sm sm:text-base px-4 sm:px-5 py-2.5 rounded-2xl flex items-center gap-1.5">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+        <span>Reveal Answer</span>
+      </button>
+
+      <!-- New Round -->
+      <button id="btnNextRound" class="btn-3d bg-slate-800 hover:bg-slate-700 text-white font-display font-bold text-sm sm:text-base px-4 sm:px-5 py-2.5 rounded-2xl flex items-center gap-1.5">
+        <span>New Round</span>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline>
+        </svg>
+      </button>
+    </div>
+  </footer>
+
+  <!-- ===================== QR JOIN MODAL ===================== -->
+  <div id="qrModal" class="hidden fixed inset-0 bg-slate-900/65 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl border-4 border-amber-400 max-w-md w-full p-6 text-center pop-in">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-display font-bold text-2xl text-amber-950">Student iPad Join</h2>
+        <button id="closeQrModal" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-lg">✕</button>
+      </div>
+      <p class="text-sm text-slate-600 mb-4">Scan this QR code with student iPads to join Room <strong id="modalRoomCode" class="text-amber-700 text-base">----</strong></p>
+      <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 inline-block mb-4">
+        <img id="qrImage" src="" alt="QR Code to Join" class="w-56 h-56 mx-auto rounded-lg" onerror="this.src='https://placehold.co/280x280/FFF8EB/92400E?text=QR+Offline'" />
+      </div>
+      <div class="flex items-center gap-2 mb-3">
+        <input id="joinLinkInput" type="text" readonly class="flex-1 bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-700 font-mono" />
+        <button id="btnCopyLink" class="btn-3d bg-amber-400 hover:bg-amber-300 text-amber-950 font-bold text-xs px-3.5 py-2 rounded-xl shrink-0">Copy</button>
+      </div>
+      <p id="copyFeedback" class="text-xs font-bold text-emerald-600 h-4"></p>
+    </div>
+  </div>
+
+  <!-- ===================== SETTINGS MODAL ===================== -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-slate-900/65 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl border-4 border-slate-700 max-w-md w-full p-6 pop-in">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-display font-bold text-2xl text-slate-800">Room &amp; Sync Settings</h2>
+        <button id="closeSettingsModal" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-lg">✕</button>
+      </div>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Firebase Realtime Database URL</label>
+          <input id="dbUrlInput" type="text" class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 focus:border-amber-400 outline-none" />
+        </div>
+        <div class="flex gap-2">
+          <button id="btnSaveSettings" class="flex-1 btn-3d bg-emerald-500 hover:bg-emerald-400 text-white font-bold py-2.5 rounded-xl text-sm">Save URL</button>
+          <button id="btnNewRoomCode" class="flex-1 btn-3d bg-amber-400 hover:bg-amber-300 text-amber-950 font-bold py-2.5 rounded-xl text-sm">New Room Code</button>
+        </div>
+        <div class="pt-3 border-t border-slate-200">
+          <button id="btnSwitchToStudent" class="w-full btn-3d bg-indigo-500 hover:bg-indigo-400 text-white font-bold py-2.5 rounded-xl text-sm">
+            Switch This Device to Student iPad Mode
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== STUDENT JOIN MODAL ===================== -->
+  <div id="studentJoinModal" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl border-4 border-indigo-400 max-w-sm w-full p-6 text-center pop-in">
+      <h2 class="font-display font-bold text-2xl text-indigo-950 mb-2">Join Pet Detective</h2>
+      <p class="text-sm text-slate-600 mb-4">Enter the 4-digit Room Code shown on the Smartboard:</p>
+      <input id="studentRoomInput" type="tel" maxlength="4" placeholder="1234" class="w-full text-center font-display font-bold text-4xl tracking-[0.4em] bg-indigo-50 border-2 border-indigo-300 rounded-2xl py-3 mb-4 text-indigo-950 focus:border-indigo-500 outline-none" />
+      <div class="flex gap-2">
+        <button id="cancelStudentJoin" class="flex-1 btn-3d bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-xl">Cancel</button>
+        <button id="confirmStudentJoin" class="flex-1 btn-3d bg-indigo-500 hover:bg-indigo-400 text-white font-bold py-2.5 rounded-xl">Join Room</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== TOAST MESSAGE ===================== -->
+  <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-sm font-bold px-4 py-2 rounded-full shadow-lg z-50"></div>
+
+  <script>
+    /* ============================================================================
+       PET DETECTIVE — SINGLE-FILE CLASSROOM GAME
+       Smartboard (Host) + Student iPads (Players) via Firebase REST API
+    ============================================================================ */
+
+    // ---------------- 1. VOCABULARY & COLOR PALETTE ----------------
+    const DEFAULT_DB_URL = "https://paw-heaven-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+    const COLOR_PALETTE = {
+      brown:  { main: "#A1622E", shade: "#7C471E", light: "#D49B6A", badge: "#92400E" },
+      white:  { main: "#F8FAFC", shade: "#CBD5E1", light: "#FFFFFF", badge: "#64748B" },
+      black:  { main: "#334155", shade: "#1E293B", light: "#64748B", badge: "#0F172A" },
+      orange: { main: "#F97316", shade: "#C2410C", light: "#FDBA74", badge: "#EA580C" },
+      blue:   { main: "#38BDF8", shade: "#0284C7", light: "#BAE6FD", badge: "#0284C7" },
+      yellow: { main: "#FACC15", shade: "#CA8A04", light: "#FEF08A", badge: "#CA8A04" },
+      green:  { main: "#22C55E", shade: "#15803D", light: "#86EFAC", badge: "#15803D" },
+      red:    { main: "#EF4444", shade: "#B91C1C", light: "#FCA5A5", badge: "#DC2626" },
+      gray:   { main: "#94A3B8", shade: "#64748B", light: "#CBD5E1", badge: "#475569" }
+    };
+
+    const PET_CATALOG = [
+      { id: "dog",    label: "dog",    colors: ["brown", "white", "black", "orange"] },
+      { id: "cat",    label: "cat",    colors: ["orange", "black", "white", "gray"] },
+      { id: "bird",   label: "bird",   colors: ["blue", "yellow", "green", "red"] },
+      { id: "fish",   label: "fish",   colors: ["orange", "blue", "yellow", "red"] },
+      { id: "rabbit", label: "rabbit", colors: ["white", "brown", "gray", "black"] },
+      { id: "turtle", label: "turtle", colors: ["green", "brown", "blue", "yellow"] }
+    ];
+
+    const LETTERS = ["A", "B", "C", "D"];
+    const LETTER_COLORS = {
+      A: "bg-rose-500 text-white",
+      B: "bg-sky-500 text-white",
+      C: "bg-amber-500 text-white",
+      D: "bg-emerald-500 text-white"
+    };
+
+    // Helper: generate a 4-digit room code
+    function generateRoomCode() {
+      return String(Math.floor(1000 + Math.random() * 9000));
+    }
+
+    // Helper: Fisher-Yates shuffle
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // ---------------- 2. APPLICATION STATE ----------------
+    const urlParams = new URLSearchParams(window.location.search);
+    const hasRoomParam = urlParams.has("room");
+    const state = {
+      role: (urlParams.get("role") === "student" || (hasRoomParam && urlParams.get("role") !== "host")) ? "student" : "host",
+      roomCode: urlParams.get("room") || sessionStorage.getItem("pd_roomCode") || generateRoomCode(),
+      dbUrl: (localStorage.getItem("pd_dbUrl") || DEFAULT_DB_URL).replace(/\/+$/, ""),
+      studentId: sessionStorage.getItem("pd_studentId") || ("stu_" + Math.random().toString(36).slice(2, 10)),
+      roundNumber: 0,
+      status: "playing", // 'playing' | 'revealed'
+      suspects: [],      // [{ letter, pet, color }]
+      answer: "A",
+      clue: { askedPet: "dog", petYes: true, askedColor: "brown", colorYes: true },
+      logicQueue: [],
+      eliminated: {},    // Host local cross-out state { A: true }
+      showLabels: false,
+      showScript: false,
+      speechSpeed: "normal", // 'normal' | 'slow'
+      votes: {},         // { studentId: { choice, ts } }
+      studentChoice: null,
+      lastRoundSeen: 0,
+      online: true,
+      audioBusy: false
+    };
+
+    sessionStorage.setItem("pd_roomCode", state.roomCode);
+    sessionStorage.setItem("pd_studentId", state.studentId);
+
+    // ---------------- 3. VECTOR PET ILLUSTRATIONS ----------------
+    function getPetSvg(petId, colorName) {
+      const c = COLOR_PALETTE[colorName] || COLOR_PALETTE.brown;
+      const stroke = "#1E293B";
+      const eyeFill = colorName === "black" ? "#FFFFFF" : "#1E293B";
+      const pupilFill = colorName === "black" ? "#0F172A" : "#FFFFFF";
+
+      if (petId === "dog") {
+        return `
+          <svg class="pet-svg" viewBox="0 0 220 190" xmlns="http://www.w3.org/2000/svg">
+            <!-- Tail -->
+            <path d="M168 122 Q196 100 192 78" fill="none" stroke="${c.shade}" stroke-width="12" stroke-linecap="round"/>
+            <path d="M168 122 Q196 100 192 78" fill="none" stroke="${stroke}" stroke-width="5" stroke-linecap="round"/>
+            <!-- Body -->
+            <rect x="64" y="106" width="106" height="58" rx="28" fill="${c.main}" stroke="${stroke}" stroke-width="5"/>
+            <!-- Belly patch -->
+            <ellipse cx="116" cy="144" rx="34" ry="14" fill="${c.light}" opacity="0.65"/>
+            <!-- Legs -->
+            <rect x="74" y="146" width="20" height="28" rx="10" fill="${c.main}" stroke="${stroke}" stroke-width="5"/>
+            <rect x="138" y="146" width="20" height="28" rx="10" fill="${c.main}" stroke="${stroke}" stroke-width="5"/>
+            <!-- Collar -->
+            <rect x="74" y="102" width="54" height="12" rx="6" fill="#EF4444" stroke="${stroke}" stroke-width="4"/>
+            <circle cx="101" cy="116" r="6" fill="#FACC15" stroke="${stroke}" stroke-width="3"/>
+            <!-- Floppy Ears -->
+            <ellipse cx="52" cy="78" rx="18" ry="34" transform="rotate(14 52 78)" fill="${c.shade}" stroke="${stroke}" stroke-width="5"/>
+            <ellipse cx="136" cy="78" rx="18" ry="34" transform="rotate(-14 136 78)" fill="${c.shade}" stroke="${stroke}" stroke-width="5"/>
+            <!-- Head -->
+            <circle cx="94" cy="72" r="42" fill="${c.main}" stroke="${stroke}" stroke-width="5"/>
+            <!-- Snout -->
+            <ellipse cx="94" cy="86" rx="22" ry="16" fill="${c.light}" stroke="${stroke}" stroke-width="4"/>
+            <!-- Eyes -->
+            <circle cx="78" cy="64" r="6.5" fill="${eyeFill}"/>
+            <circle cx="110" cy="64" r="6.5" fill="${eyeFill}"/>
+            <circle cx="76" cy="62" r="2.2" fill="${pupilFill}"/>
+            <circle cx="108" cy="62" r="2.2" fill="${pupilFill}"/>
+            <!-- Nose & Smile -->
+            <ellipse cx="94" cy="80" rx="8" ry="5.5" fill="#1E293B"/>
+            <path d="M84 90 Q94 98 104 90" fill="none" stroke="#1E293B" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M90 94 Q94 104 98 94" fill="#FB7185" stroke="#1E293B" stroke-width="2.5"/>
+          </svg>`;
+      }
+
+      if (petId === "cat") {
+        return `
+          <svg class="pet-svg" viewBox="0 0 220 190" xmlns="http://www.w3.org/2000/svg">
+            <!-- Curled Tail -->
+            <path d="M158 144 C194 144 202 98 178 88" fill="none" stroke="${c.shade}" stroke-width="12" stroke-linecap="round"/>
+            <path d="M158 144 C194 144 202 98 178 88" fill="none" stroke="${stroke}" stroke-width="4.5" stroke-linecap="round"/>
+            <!-- Body -->
+            <ellipse cx="110" cy="134" rx="50" ry="36" fill="${c.main}" stroke="${stroke}" stroke-width="5"/>
+            <!-- Paws -->
+            <ellipse cx="84" cy="166" rx="16" ry="11" fill="${c.light}" stroke="${stroke}" stroke-width="4.5"/>
+            <ellipse cx="136" cy="166" rx="16" ry="11" fill="${c.light}" stroke="${stroke}" stroke-width="4.5"/>
+            <!-- Pointy Ears -->
+            <polygon points="62,64 66,22 96,46" fill="${c.main}" stroke="${stroke}" stroke-width="5" stroke-linejoin="round"/>
+            <polygon points="158,64 154,22 124,46" fill="${c.main}" stroke="${stroke}" stroke-width="5" stroke-linejoin="round"/>
+            <polygon points="69,56 71,33 88,48" fill="#FDA4AF"/>
+            <polygon points="151,56 149,33 132,48" fill="#FDA4AF"/>
+            <!-- Head -->
+            <ellipse cx="110" cy="76" rx="46" ry="38" fill="${c.main}" stroke="${stroke}" stroke-width="5"/>
+            <!-- Forehead Stripes -->
+            <line x1="110" y1="42" x2="110" y2="54" stroke="${c.shade}" stroke-width="5" stroke-linecap="round"/>
+            <line x1="98" y1="45" x2="101" y2="55" stroke="${c.shade}" stroke-width="4.5" stroke-linecap="round"/>
+            <line x1="122" y1="45" x2="119" y2="55" stroke="${c.shade}" stroke-width="4.5" stroke-linecap="round"/>
+            <!-- Eyes -->
+            <circle cx="92" cy="74" r="7" fill="${eyeFill}"/>
+            <circle cx="128" cy="74" r="7" fill="${eyeFill}"/>
+            <circle cx="90" cy="72" r="2.4" fill="${pupilFill}"/>
+            <circle cx="126" cy="72" r="2.4" fill="${pupilFill}"/>
+            <!-- Nose & Whiskers -->
+            <polygon points="104,84 116,84 110,91" fill="#FB7185" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M98 96 Q104 102 110 95 Q116 102 122 96" fill="none" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round"/>
+            <line x1="48" y1="80" x2="76" y2="84" stroke="${stroke}" stroke-width="3" stroke-linecap="round"/>
+            <line x1="48" y1="92" x2="76" y2="90" stroke="${stroke}" stroke-width="3" stroke-linecap="round"/>
+            <line x1="172" y1="80" x2="144" y2="84" stroke="${stroke}" stroke-width="3" stroke-linecap="round"/>
+            <line x1="172" y1="92" x2="144" y2="90" stroke="${stroke}" stroke-width="3" stroke-linecap="round"/>
+          </svg>`;
+      }
+
+      if (petId === "bird") {
+        return `
+          <svg class="pet-svg" viewBox="0 0 220 190" xmlns="http://www.w3.org/2000/svg">
+            <!-- Branch -->
+            <line x1="26" y1="164" x2="194" y2="164" stroke="#92400E" stroke-width="10" stroke-linecap="round"/>
+            <!-- Feet -->
+            <line x1="94" y1="142" x2="94" y2="164" stroke="#F59E0B" stroke-width="6" stroke-linecap="round"/>
+            <line x1="126" y1="142" x2="126" y2="164" stroke="#F59E0B" stroke-width="6" stroke-linecap="round"/>
+            <!-- Tail Feathers -->
+            <polygon points="154,116 196,98 188,136" fill="${c.shade}" stroke="${stroke}" stroke-width="5" stroke-linejoin="round"/>
+            <!-- Crest -->
+            <path d="M96 36 Q104 16 116 34 Q126 18 130 40" fill="${c.shade}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+            <!-- Body -->
+            <ellipse cx="110" cy="102" rx="54" ry="48" fill="${c.main}" stroke="${stroke}" stroke-width="5"/>
+            <!-- Belly -->
+            <ellipse cx="94" cy="116" rx="28" ry="24" fill="${c.light}" opacity="0.8"/>
+            <!-- Wing -->
+            <ellipse cx="128" cy="108" rx="30" ry="20" transform="rotate(-14 128 108)" fill="${c.shade}" stroke="${stroke}" stroke-width="5"/>
+            <!-- Beak -->
+            <polygon points="56,82 28,94 58,104" fill="#F59E0B" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+            <!-- Eye -->
+            <circle cx="80" cy="80" r="8" fill="#FFFFFF" stroke="${stroke}" stroke-width="3.5"/>
+            <circle cx="78" cy="80" r="4.5" fill="#1E293B"/>
+            <circle cx="76" cy="78" r="1.6" fill="#FFFFFF"/>
+            <!-- Cheek -->
+            <ellipse cx="86" cy="96" rx="8" ry="5" fill="#FB7185" opacity="0.65"/>
+          </svg>`;
+      }
+
+      if (petId === "fish") {
+        return `
+          <svg class="pet-svg" viewBox="0 0 220 190" xmlns="http://www.w3.org/2000/svg">
+            <!-- Bubbles -->
+            <circle cx="34" cy="54" r="9" fill="#E0F2FE" stroke="#0284C7" stroke-width="3"/>
+            <circle cx="48" cy="34" r="6" fill="#E0F2FE" stroke="#0284C7" stroke-width="2.5"/>
+            <!-- Tail Fin -->
+            <polygon points="150,98 198,54 198,142" fill="${c.shade}" stroke="${stroke}" stroke-width="5" stroke-linejoin="round"/>
+            <!-- Top Fin -->
+            <path d="M84 54 Q112 22 140 58 Z" fill="${c.shade}" stroke="${stroke}" stroke-width="5" stroke-linejoin="round"/>
+            <!-- Bottom Fin -->
+            <path d="M96 142 Q114 166 134 140 Z" fill="${c.shade}" stroke="${stroke}" stroke-width="5" stroke-linejoin="round"/>
+            <!-- Body -->
+            <ellipse cx="102" cy="98" rx="60" ry="44" fill="${c.main}" stroke="${stroke}" stroke-width="5"/>
+            <!-- Scales / Stripes -->
+            <path d="M112 62 Q100 98 112 134" fill="none" stroke="${c.light}" stroke-width="9" stroke-linecap="round" opacity="0.75"/>
+            <path d="M132 68 Q122 98 132 128" fill="none" stroke="${c.light}" stroke-width="7" stroke-linecap="round" opacity="0.65"/>
+            <!-- Side Fin -->
+            <ellipse cx="104" cy="108" rx="18" ry="11" transform="rotate(18 104 108)" fill="${c.shade}" stroke="${stroke}" stroke-width="4"/>
+            <!-- Eye -->
+            <circle cx="68" cy="86" r="10" fill="#FFFFFF" stroke="${stroke}" stroke-width="4"/>
+            <circle cx="65" cy="86" r="5" fill="#1E293B"/>
+            <circle cx="63" cy="84" r="2" fill="#FFFFFF"/>
+            <!-- Smile -->
+            <path d="M46 106 Q58 114 66 106" fill="none" stroke="${stroke}" stroke-width="4" stroke-linecap="round"/>
+          </svg>`;
+      }
+
+      if (petId === "rabbit") {
+        return `
+          <svg class="pet-svg" viewBox="0 0 220 190" xmlns="http://www.w3.org/2000/svg">
+            <!-- Fluffy Tail -->
+            <circle cx="166" cy="142" r="16" fill="${c.light}" stroke="${stroke}" stroke-width="4.5"/>
+            <!-- Long Ears -->
+            <ellipse cx="86" cy="48" rx="15" ry="40" transform="rotate(-10 86 48)" fill="${c.main}" stroke="${stroke}" stroke-width="5"/>
+            <ellipse cx="134" cy="48" rx="15" ry="40" transform="rotate(10 134 48)" fill="${c.main}" stroke="${stroke}" stroke-width="5"/>
+            <ellipse cx="86" cy="50" rx="7" ry="26" transform="rotate(-10 86 50)" fill="#FDA4AF"/>
+            <ellipse cx="134" cy="50" rx="7" ry="26" transform="rotate(10 134 50)" fill="#FDA4AF"/>
+            <!-- Body -->
+            <ellipse cx="110" cy="136" rx="48" ry="36" fill="${c.main}" stroke="${stroke}" stroke-width="5"/>
+            <!-- Feet -->
+            <ellipse cx="82" cy="166" rx="20" ry="11" fill="${c.light}" stroke="${stroke}" stroke-width="4.5"/>
+            <ellipse cx="138" cy="166" rx="20" ry="11" fill="${c.light}" stroke="${stroke}" stroke-width="4.5"/>
+            <!-- Head -->
+            <circle cx="110" cy="92" r="38" fill="${c.main}" stroke="${stroke}" stroke-width="5"/>
+            <!-- Eyes -->
+            <circle cx="94" cy="88" r="6.5" fill="${eyeFill}"/>
+            <circle cx="126" cy="88" r="6.5" fill="${eyeFill}"/>
+            <circle cx="92" cy="86" r="2.2" fill="${pupilFill}"/>
+            <circle cx="124" cy="86" r="2.2" fill="${pupilFill}"/>
+            <!-- Cheeks -->
+            <ellipse cx="82" cy="100" rx="7" ry="4.5" fill="#FDA4AF" opacity="0.75"/>
+            <ellipse cx="138" cy="100" rx="7" ry="4.5" fill="#FDA4AF" opacity="0.75"/>
+            <!-- Nose & Buck Teeth -->
+            <ellipse cx="110" cy="98" rx="6.5" ry="4.5" fill="#FB7185" stroke="${stroke}" stroke-width="2.5"/>
+            <rect x="104" y="106" width="6" height="9" rx="2" fill="#FFFFFF" stroke="${stroke}" stroke-width="2.5"/>
+            <rect x="110" y="106" width="6" height="9" rx="2" fill="#FFFFFF" stroke="${stroke}" stroke-width="2.5"/>
+          </svg>`;
+      }
+
+      // Default: turtle
+      return `
+        <svg class="pet-svg" viewBox="0 0 220 190" xmlns="http://www.w3.org/2000/svg">
+          <!-- Tail -->
+          <polygon points="48,134 26,140 50,148" fill="${c.light}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/>
+          <!-- Legs -->
+          <rect x="64" y="132" width="24" height="32" rx="11" fill="${c.light}" stroke="${stroke}" stroke-width="5"/>
+          <rect x="130" y="132" width="24" height="32" rx="11" fill="${c.light}" stroke="${stroke}" stroke-width="5"/>
+          <!-- Head -->
+          <circle cx="176" cy="112" r="26" fill="${c.light}" stroke="${stroke}" stroke-width="5"/>
+          <circle cx="184" cy="106" r="5.5" fill="#1E293B"/>
+          <circle cx="182" cy="104" r="1.8" fill="#FFFFFF"/>
+          <path d="M174 122 Q184 128 192 120" fill="none" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round"/>
+          <!-- Shell Dome -->
+          <path d="M52 136 C52 62 164 62 164 136 Z" fill="${c.main}" stroke="${stroke}" stroke-width="5" stroke-linejoin="round"/>
+          <!-- Shell Pattern -->
+          <polygon points="108,82 132,102 122,126 94,126 84,102" fill="${c.shade}" stroke="${stroke}" stroke-width="4" stroke-linejoin="round"/>
+          <line x1="108" y1="82" x2="108" y2="66" stroke="${stroke}" stroke-width="4"/>
+          <line x1="84" y1="102" x2="60" y2="108" stroke="${stroke}" stroke-width="4"/>
+          <line x1="132" y1="102" x2="156" y2="108" stroke="${stroke}" stroke-width="4"/>
+          <!-- Shell Rim -->
+          <rect x="48" y="128" width="120" height="14" rx="7" fill="${c.shade}" stroke="${stroke}" stroke-width="5"/>
+        </svg>`;
+    }
+
+    // ---------------- 4. WEB SPEECH API Q&A (HOST ONLY) ----------------
+    function speakLine(text, roleType) {
+      return new Promise((resolve) => {
+        if (state.role !== "host" || !("speechSynthesis" in window)) return resolve();
+        try {
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = "en-US";
+          const voices = window.speechSynthesis.getVoices().filter(v => v.lang && v.lang.startsWith("en"));
+          if (voices.length > 1) {
+            utter.voice = roleType === "detective" ? voices[0] : voices[1];
+          } else if (voices.length === 1) {
+            utter.voice = voices[0];
+          }
+          utter.pitch = roleType === "detective" ? 0.9 : 1.25;
+          const isSlow = state.speechSpeed === "slow";
+          utter.rate = isSlow
+            ? (roleType === "detective" ? 0.72 : 0.76)
+            : (roleType === "detective" ? 0.92 : 0.96);
+          utter.onend = () => resolve();
+          utter.onerror = () => resolve();
+          window.speechSynthesis.speak(utter);
+        } catch (err) {
+          resolve();
+        }
+      });
+    }
+
+    function wait(ms) {
+      return new Promise((r) => setTimeout(r, ms));
+    }
+
+    function highlightDockBtn(id, active) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.toggle("speaking-active", active);
+    }
+
+    async function runPetQA() {
+      if (state.audioBusy) return;
+      state.audioBusy = true;
+      try {
+        window.speechSynthesis && window.speechSynthesis.cancel();
+        highlightDockBtn("btnPetQA", true);
+        const q = `Do you have a ${state.clue.askedPet}?`;
+        const a = state.clue.petYes ? "Yes, I do." : "No, I don't.";
+        await speakLine(q, "detective");
+        await wait(450);
+        await speakLine(a, "suspect");
+      } finally {
+        highlightDockBtn("btnPetQA", false);
+        state.audioBusy = false;
+      }
+    }
+
+    async function runColorQA() {
+      if (state.audioBusy) return;
+      state.audioBusy = true;
+      try {
+        window.speechSynthesis && window.speechSynthesis.cancel();
+        highlightDockBtn("btnColorQA", true);
+        const q = `Is it ${state.clue.askedColor}?`;
+        const a = state.clue.colorYes ? "Yes, it is." : "No, it isn't.";
+        await speakLine(q, "detective");
+        await wait(450);
+        await speakLine(a, "suspect");
+      } finally {
+        highlightDockBtn("btnColorQA", false);
+        state.audioBusy = false;
+      }
+    }
+
+    async function runPlayAll() {
+      if (state.audioBusy) return;
+      state.audioBusy = true;
+      try {
+        window.speechSynthesis && window.speechSynthesis.cancel();
+        highlightDockBtn("btnPlayAll", true);
+        await speakLine(`Do you have a ${state.clue.askedPet}?`, "detective");
+        await wait(450);
+        await speakLine(state.clue.petYes ? "Yes, I do." : "No, I don't.", "suspect");
+        await wait(1500);
+        await speakLine(`Is it ${state.clue.askedColor}?`, "detective");
+        await wait(450);
+        await speakLine(state.clue.colorYes ? "Yes, it is." : "No, it isn't.", "suspect");
+      } finally {
+        highlightDockBtn("btnPlayAll", false);
+        state.audioBusy = false;
+      }
+    }
+
+    // ---------------- 5. ROUND & DEDUCTION GENERATOR ----------------
+    function nextLogicPair() {
+      if (state.logicQueue.length === 0) {
+        state.logicQueue = shuffle([
+          { petYes: true,  colorYes: true  },
+          { petYes: true,  colorYes: false },
+          { petYes: false, colorYes: true  },
+          { petYes: false, colorYes: false }
+        ]);
+      }
+      return state.logicQueue.pop();
+    }
+
+    function generateNewRound() {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      state.audioBusy = false;
+
+      // Pick 2 distinct pets
+      const chosenPets = shuffle(PET_CATALOG).slice(0, 2);
+      const petA = chosenPets[0];
+      const petB = chosenPets[1];
+
+      // Pick 2 distinct colors for each pet
+      const colorsA = shuffle(petA.colors).slice(0, 2);
+      const colorsB = shuffle(petB.colors).slice(0, 2);
+
+      // Create 4 suspects (2x2 grid: 2 pets x 2 colors each) and shuffle A/B/C/D positions
+      const rawSuspects = shuffle([
+        { pet: petA.id, color: colorsA[0] },
+        { pet: petA.id, color: colorsA[1] },
+        { pet: petB.id, color: colorsB[0] },
+        { pet: petB.id, color: colorsB[1] }
+      ]);
+
+      state.suspects = rawSuspects.map((s, idx) => ({
+        letter: LETTERS[idx],
+        pet: s.pet,
+        color: s.color
+      }));
+
+      // Pick the secret suspect
+      const answerSuspect = state.suspects[Math.floor(Math.random() * 4)];
+      const siblingSuspect = state.suspects.find(
+        (s) => s.pet === answerSuspect.pet && s.letter !== answerSuspect.letter
+      );
+      const otherPetId = answerSuspect.pet === petA.id ? petB.id : petA.id;
+
+      // Choose balanced Yes/No logic pair
+      const { petYes, colorYes } = nextLogicPair();
+
+      state.roundNumber += 1;
+      state.status = "playing";
+      state.answer = answerSuspect.letter;
+      state.clue = {
+        askedPet: petYes ? answerSuspect.pet : otherPetId,
+        petYes,
+        askedColor: colorYes ? answerSuspect.color : siblingSuspect.color,
+        colorYes
+      };
+      state.eliminated = {};
+      state.votes = {};
+
+      renderAll();
+      syncHostRoundToFirebase(true);
+    }
+
+    // ---------------- 6. FIREBASE REALTIME SYNC (REST API) ----------------
+    function setOnlineStatus(isOnline) {
+      state.online = isOnline;
+      const dot = document.getElementById("syncDot");
+      if (!dot) return;
+      if (isOnline) {
+        dot.className = "inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300";
+        dot.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Live';
+      } else {
+        dot.className = "inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300";
+        dot.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span> Offline';
+      }
+    }
+
+    async function syncHostRoundToFirebase(clearVotes) {
+      if (state.role !== "host") return;
+      const payload = {
+        roundNumber: state.roundNumber,
+        status: state.status,
+        suspects: state.suspects,
+        answer: state.status === "revealed" ? state.answer : null,
+        showLabels: state.showLabels,
+        updatedAt: Date.now()
+      };
+      if (clearVotes) {
+        payload.votes = {};
+      }
+      try {
+        const res = await fetch(`${state.dbUrl}/pet_detective/${state.roomCode}.json`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        setOnlineStatus(res.ok);
+      } catch (err) {
+        setOnlineStatus(false);
+      }
+    }
+
+    async function pollHostVotes() {
+      if (state.role !== "host") return;
+      try {
+        const res = await fetch(`${state.dbUrl}/pet_detective/${state.roomCode}/votes.json`);
+        if (!res.ok) {
+          setOnlineStatus(false);
+          return;
+        }
+        const data = await res.json();
+        setOnlineStatus(true);
+        state.votes = data || {};
+        updateVoteUI();
+      } catch (err) {
+        setOnlineStatus(false);
+      }
+    }
+
+    async function pollStudentRoom() {
+      if (state.role !== "student") return;
+      try {
+        const res = await fetch(`${state.dbUrl}/pet_detective/${state.roomCode}.json`);
+        if (!res.ok) {
+          setOnlineStatus(false);
+          return;
+        }
+        const data = await res.json();
+        setOnlineStatus(true);
+        if (!data || !Array.isArray(data.suspects)) return;
+
+        // Reset student pick when a new round starts
+        if (data.roundNumber && data.roundNumber !== state.lastRoundSeen) {
+          state.lastRoundSeen = data.roundNumber;
+          state.studentChoice = null;
+        }
+
+        state.roundNumber = data.roundNumber || 1;
+        state.status = data.status || "playing";
+        state.suspects = data.suspects;
+        state.answer = data.answer || null;
+        state.showLabels = Boolean(data.showLabels);
+
+        renderAll();
+      } catch (err) {
+        setOnlineStatus(false);
+      }
+    }
+
+    async function submitStudentVote(letter) {
+      if (state.role !== "student" || state.status !== "playing") return;
+      state.studentChoice = letter;
+      renderAll();
+      try {
+        const res = await fetch(
+          `${state.dbUrl}/pet_detective/${state.roomCode}/votes/${state.studentId}.json`,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ choice: letter, ts: Date.now() })
+          }
+        );
+        setOnlineStatus(res.ok);
+      } catch (err) {
+        setOnlineStatus(false);
+      }
+    }
+
+    // ---------------- 7. VOTE COUNTING & LIVE COUNTER ----------------
+    function countVotesByLetter() {
+      const counts = { A: 0, B: 0, C: 0, D: 0, total: 0 };
+      Object.values(state.votes || {}).forEach((entry) => {
+        if (entry && counts.hasOwnProperty(entry.choice)) {
+          counts[entry.choice] += 1;
+          counts.total += 1;
+        }
+      });
+      return counts;
+    }
+
+    function updateVoteUI() {
+      const counts = countVotesByLetter();
+      const counterEl = document.getElementById("responseCounter");
+      if (counterEl) {
+        counterEl.textContent = `Answers: ${counts.total}`;
+      }
+      if (state.status === "revealed") {
+        LETTERS.forEach((letter) => {
+          const badge = document.getElementById(`voteBadge_${letter}`);
+          if (badge) {
+            badge.textContent = `${counts[letter]} ${counts[letter] === 1 ? "vote" : "votes"}`;
+          }
+        });
+      }
+    }
+
+    // ---------------- 8. MAIN UI RENDERER ----------------
+    function renderAll() {
+      const isHost = state.role === "host";
+
+      // Toggle Host vs Student chrome
+      document.getElementById("hostHeaderControls").classList.toggle("hidden", !isHost);
+      document.getElementById("hostHeaderControls").classList.toggle("flex", isHost);
+      document.getElementById("hostControlDock").classList.toggle("hidden", !isHost);
+
+      document.getElementById("studentHeaderControls").classList.toggle("hidden", isHost);
+      document.getElementById("studentHeaderControls").classList.toggle("flex", !isHost);
+
+      // Update badges
+      document.getElementById("roundBadge").textContent = `Round ${state.roundNumber || 1}`;
+      document.getElementById("hostRoomCode").textContent = state.roomCode;
+      document.getElementById("studentRoomCode").textContent = state.roomCode;
+
+      // Host Script Bar
+      const scriptBar = document.getElementById("scriptBar");
+      if (isHost && state.showScript && state.suspects.length === 4) {
+        scriptBar.classList.remove("hidden");
+        document.getElementById("scriptClue1").textContent =
+          `1. "Do you have a ${state.clue.askedPet}?" — "${state.clue.petYes ? "Yes, I do." : "No, I don't."}"`;
+        document.getElementById("scriptClue2").textContent =
+          `2. "Is it ${state.clue.askedColor}?" — "${state.clue.colorYes ? "Yes, it is." : "No, it isn't."}"`;
+      } else {
+        scriptBar.classList.add("hidden");
+      }
+
+      // Host Reveal button state
+      const btnReveal = document.getElementById("btnReveal");
+      if (btnReveal) {
+        btnReveal.disabled = state.status === "revealed";
+      }
+
+      // Student Feedback Banner & Status Pill
+      const banner = document.getElementById("studentBanner");
+      const statusPill = document.getElementById("studentStatusPill");
+      if (!isHost) {
+        if (state.status === "revealed" && state.answer) {
+          banner.classList.remove("hidden");
+          if (state.studentChoice === state.answer) {
+            banner.className = "shrink-0 px-4 py-2 text-center font-display font-bold text-lg sm:text-2xl bg-emerald-500 text-white shadow-sm";
+            banner.textContent = "Great Detective! You caught the right pet!";
+          } else {
+            banner.className = "shrink-0 px-4 py-2 text-center font-display font-bold text-lg sm:text-2xl bg-amber-400 text-amber-950 shadow-sm";
+            banner.textContent = `Nice try! The answer was ${state.answer}!`;
+          }
+          statusPill.textContent = "Answer Revealed!";
+        } else {
+          banner.classList.add("hidden");
+          statusPill.textContent = state.studentChoice
+            ? `Locked in: ${state.studentChoice}! (Tap to change)`
+            : "Listen to the Smartboard & pick!";
+        }
+      } else {
+        banner.classList.add("hidden");
+      }
+
+      // 2x2 Grid layout on both Smartboard and iPad views
+      const grid = document.getElementById("suspectGrid");
+      grid.className = isHost
+        ? "w-full h-full max-w-5xl grid grid-cols-2 grid-rows-2 gap-3 sm:gap-4 lg:gap-5"
+        : "w-full h-full max-w-4xl grid grid-cols-2 grid-rows-2 gap-3 sm:gap-5";
+
+      const counts = countVotesByLetter();
+
+      if (!state.suspects || state.suspects.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-2 row-span-2 flex items-center justify-center">
+            <div class="bg-white/90 border-4 border-amber-300 rounded-3xl px-8 py-6 text-center shadow-lg">
+              <p class="font-display font-bold text-2xl text-amber-950 mb-1">Waiting for Smartboard...</p>
+              <p class="text-sm text-slate-600 font-semibold">Room ${state.roomCode}</p>
+            </div>
+          </div>`;
+        return;
+      }
+
+      grid.innerHTML = state.suspects.map((s) => {
+        const isRevealed = state.status === "revealed";
+        const isWinner = isRevealed && s.letter === state.answer;
+        const isEliminated = isHost && !isRevealed && Boolean(state.eliminated[s.letter]);
+        const isStudentPicked = !isHost && state.studentChoice === s.letter;
+        const isWrongPick = !isHost && isRevealed && isStudentPicked && !isWinner;
+
+        let extraClasses = "border-amber-200 hover:border-amber-400";
+        if (isWinner) extraClasses = "winner border-emerald-500 bg-emerald-50/70";
+        else if (isWrongPick) extraClasses = "wrong-pick border-rose-400";
+        else if (isStudentPicked) extraClasses = "student-selected border-blue-500 bg-blue-50/60";
+        else if (isEliminated) extraClasses = "eliminated border-slate-300";
+
+        const labelVisible = state.showLabels || isRevealed;
+        const colorStyle = COLOR_PALETTE[s.color] || COLOR_PALETTE.brown;
+
+        return `
+          <div
+            data-letter="${s.letter}"
+            class="suspect-card relative bg-white rounded-3xl border-4 ${extraClasses} flex flex-col items-center justify-between p-2.5 sm:p-4 overflow-hidden ${!isHost && !isRevealed ? "cursor-pointer active:scale-95" : ""}"
+          >
+            <!-- Top Row: Letter Badge + Host Cross-out or Winner/Vote Pill -->
+            <div class="w-full flex items-center justify-between gap-2 shrink-0 z-10">
+              <span class="font-display font-bold text-xl sm:text-2xl lg:text-3xl w-9 h-9 sm:w-11 sm:h-11 rounded-2xl ${LETTER_COLORS[s.letter]} flex items-center justify-center shadow">
+                ${s.letter}
+              </span>
+
+              <div class="flex items-center gap-1.5">
+                ${isHost && isRevealed ? `
+                  <span id="voteBadge_${s.letter}" class="text-xs sm:text-sm font-bold px-2.5 py-1 rounded-full ${isWinner ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-700"}">
+                    ${counts[s.letter]} ${counts[s.letter] === 1 ? "vote" : "votes"}
+                  </span>
+                ` : ""}
+
+                ${isWinner ? `
+                  <span class="text-xs sm:text-sm font-display font-bold px-2.5 py-1 rounded-full bg-emerald-500 text-white shadow">
+                    Answer!
+                  </span>
+                ` : ""}
+
+                ${!isHost && isStudentPicked && !isRevealed ? `
+                  <span class="text-xs sm:text-sm font-bold px-2.5 py-1 rounded-full bg-blue-600 text-white shadow">
+                    My Pick
+                  </span>
+                ` : ""}
+
+                ${isHost && !isRevealed ? `
+                  <button
+                    type="button"
+                    data-eliminate="${s.letter}"
+                    title="Cross out suspect ${s.letter}"
+                    class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl ${isEliminated ? "bg-rose-500 text-white" : "bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600"} font-bold text-base flex items-center justify-center transition-colors"
+                  >
+                    ✕
+                  </button>
+                ` : ""}
+              </div>
+            </div>
+
+            <!-- Center: Pet Illustration -->
+            <div class="flex-1 min-h-0 w-full flex items-center justify-center py-1 px-2">
+              ${getPetSvg(s.pet, s.color)}
+            </div>
+
+            <!-- Bottom: Optional Color + Pet Label -->
+            <div class="shrink-0 h-7 sm:h-8 flex items-center justify-center">
+              ${labelVisible ? `
+                <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-50 border border-amber-200 font-display font-bold text-sm sm:text-base text-slate-800 capitalize">
+                  <span class="w-3 h-3 rounded-full border border-slate-400 inline-block" style="background-color: ${colorStyle.main};"></span>
+                  ${s.color} ${s.pet}
+                </span>
+              ` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Attach card click handlers
+      if (isHost) {
+        grid.querySelectorAll("[data-eliminate]").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const letter = btn.getAttribute("data-eliminate");
+            state.eliminated[letter] = !state.eliminated[letter];
+            renderAll();
+          });
+        });
+      } else if (state.status === "playing") {
+        grid.querySelectorAll("[data-letter]").forEach((card) => {
+          card.addEventListener("click", () => {
+            const letter = card.getAttribute("data-letter");
+            submitStudentVote(letter);
+          });
+        });
+      }
+
+      updateVoteUI();
+    }
+
+    // ---------------- 9. TOAST & EVENT LISTENERS ----------------
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add("hidden"), 2400);
+    }
+
+    // Host Buttons
+    document.getElementById("btnPetQA").addEventListener("click", runPetQA);
+    document.getElementById("btnColorQA").addEventListener("click", runColorQA);
+    document.getElementById("btnPlayAll").addEventListener("click", runPlayAll);
+
+    document.getElementById("btnReveal").addEventListener("click", () => {
+      if (state.status === "revealed") return;
+      state.status = "revealed";
+      renderAll();
+      syncHostRoundToFirebase(false);
+    });
+
+    document.getElementById("btnNextRound").addEventListener("click", () => {
+      generateNewRound();
+    });
+
+    document.getElementById("btnToggleLabels").addEventListener("click", (e) => {
+      state.showLabels = !state.showLabels;
+      e.target.textContent = `Labels: ${state.showLabels ? "ON" : "OFF"}`;
+      e.target.classList.toggle("bg-emerald-600", state.showLabels);
+      e.target.classList.toggle("bg-slate-700", !state.showLabels);
+      renderAll();
+      syncHostRoundToFirebase(false);
+    });
+
+    document.getElementById("btnToggleSpeed").addEventListener("click", (e) => {
+      state.speechSpeed = state.speechSpeed === "normal" ? "slow" : "normal";
+      const isSlow = state.speechSpeed === "slow";
+      e.target.textContent = `Speed: ${isSlow ? "Slow" : "Normal"}`;
+      e.target.classList.toggle("bg-amber-400", isSlow);
+      e.target.classList.toggle("bg-amber-100", !isSlow);
+    });
+
+    document.getElementById("btnToggleScript").addEventListener("click", (e) => {
+      state.showScript = !state.showScript;
+      e.target.textContent = state.showScript ? "Hide Script" : "Show Script";
+      e.target.classList.toggle("bg-emerald-600", state.showScript);
+      e.target.classList.toggle("bg-slate-700", !state.showScript);
+      renderAll();
+    });
+
+    // QR Modal
+    document.getElementById("btnQrModal").addEventListener("click", () => {
+      const baseUrl = window.location.href.split("?")[0];
+      const joinUrl = `${baseUrl}?room=${state.roomCode}&role=student`;
+      document.getElementById("modalRoomCode").textContent = state.roomCode;
+      document.getElementById("joinLinkInput").value = joinUrl;
+      document.getElementById("qrImage").src =
+        `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(joinUrl)}`;
+      document.getElementById("copyFeedback").textContent = "";
+      document.getElementById("qrModal").classList.remove("hidden");
+    });
+
+    document.getElementById("closeQrModal").addEventListener("click", () => {
+      document.getElementById("qrModal").classList.add("hidden");
+    });
+
+    document.getElementById("btnCopyLink").addEventListener("click", () => {
+      const input = document.getElementById("joinLinkInput");
+      input.select();
+      input.setSelectionRange(0, 99999);
+      try {
+        document.execCommand("copy");
+        document.getElementById("copyFeedback").textContent = "Join link copied!";
+      } catch (e) {
+        document.getElementById("copyFeedback").textContent = "Select and copy the link above.";
+      }
+    });
+
+    // Settings Modal
+    document.getElementById("btnSettings").addEventListener("click", () => {
+      document.getElementById("dbUrlInput").value = state.dbUrl;
+      document.getElementById("settingsModal").classList.remove("hidden");
+    });
+
+    document.getElementById("closeSettingsModal").addEventListener("click", () => {
+      document.getElementById("settingsModal").classList.add("hidden");
+    });
+
+    document.getElementById("btnSaveSettings").addEventListener("click", () => {
+      const val = document.getElementById("dbUrlInput").value.trim().replace(/\/+$/, "");
+      if (val) {
+        state.dbUrl = val;
+        localStorage.setItem("pd_dbUrl", val);
+        syncHostRoundToFirebase(false);
+        showToast("Database URL saved!");
+      }
+      document.getElementById("settingsModal").classList.add("hidden");
+    });
+
+    document.getElementById("btnNewRoomCode").addEventListener("click", () => {
+      state.roomCode = generateRoomCode();
+      sessionStorage.setItem("pd_roomCode", state.roomCode);
+      state.roundNumber = 0;
+      generateNewRound();
+      document.getElementById("settingsModal").classList.add("hidden");
+      showToast(`New Room: ${state.roomCode}`);
+    });
+
+    // Student Join Modal
+    function openStudentJoinModal() {
+      document.getElementById("settingsModal").classList.add("hidden");
+      document.getElementById("studentRoomInput").value = state.roomCode;
+      document.getElementById("studentJoinModal").classList.remove("hidden");
+    }
+
+    document.getElementById("btnOpenStudentJoin").addEventListener("click", openStudentJoinModal);
+    document.getElementById("btnSwitchToStudent").addEventListener("click", openStudentJoinModal);
+    document.getElementById("cancelStudentJoin").addEventListener("click", () => {
+      document.getElementById("studentJoinModal").classList.add("hidden");
+    });
+
+    document.getElementById("confirmStudentJoin").addEventListener("click", () => {
+      const code = document.getElementById("studentRoomInput").value.trim();
+      if (code.length !== 4) {
+        showToast("Please enter a 4-digit Room Code");
+        return;
+      }
+      state.role = "student";
+      state.roomCode = code;
+      sessionStorage.setItem("pd_roomCode", code);
+      document.getElementById("studentJoinModal").classList.add("hidden");
+      pollStudentRoom();
+      renderAll();
+    });
+
+    // ---------------- 10. INITIALIZATION ----------------
+    window.addEventListener("load", () => {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.getVoices();
+      }
+
+      if (state.role === "host") {
+        generateNewRound();
+        setInterval(pollHostVotes, 1200);
+      } else {
+        renderAll();
+        pollStudentRoom();
+        setInterval(pollStudentRoom, 1200);
+      }
+    });
+  </script>
+</body>
+</html>
